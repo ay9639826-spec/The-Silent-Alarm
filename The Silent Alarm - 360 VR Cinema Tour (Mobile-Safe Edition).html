@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>THE SILENT ALARM — جولة 360° (48 مقعداً)</title>
+    <!-- Three.js r128 from reliable CDN (no OrbitControls.js dependency needed!) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        /* =====================================================================
+           SELF-CONTAINED MODERN CSS (Works 100% offline without Tailwind CDN)
+           ===================================================================== */
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100vh;
+            background-color: #080b12;
+            color: #f8fafc;
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Header Bar */
+        .app-header {
+            background: rgba(11, 17, 28, 0.96);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 12px 16px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 30;
+        }
+        .brand {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            font-weight: 700;
+            color: #00d4aa;
+            letter-spacing: 0.04em;
+        }
+        .dot-live {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #00d4aa;
+            box-shadow: 0 0 8px #00d4aa;
+            display: inline-block;
+        }
+        .brand h1 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 800;
+            line-height: 1.2;
+        }
+        .brand p {
+            margin: 0;
+            font-size: 11px;
+            color: #cbd5e1;
+        }
+
+        /* Mode Switcher */
+        .mode-bar {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .mode-btn {
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+        .mode-btn .m-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .mode-btn.active-before {
+            background: #334155;
+            border-color: #94a3b8;
+            color: #ffffff;
+        }
+        .mode-btn.active-smoke {
+            background: #7c2d12;
+            border-color: #fb923c;
+            color: #ffedd5;
+        }
+        .mode-btn.active-after {
+            background: #065f46;
+            border-color: #00d4aa;
+            color: #ecfdf5;
+            box-shadow: 0 0 12px rgba(0, 212, 170, 0.35);
+        }
+
+        /* Main Layout */
+        .main-layout {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 1440px;
+            margin: 0 auto;
+        }
+        @media (min-width: 1024px) {
+            .main-layout {
+                flex-direction: row;
+                height: calc(100vh - 70px);
+                overflow: hidden;
+            }
+        }
+
+        /* 3D Viewport Wrapper (EXPLICIT HEIGHT so it never collapses on mobile!) */
+        .viewport-wrapper {
+            position: relative;
+            width: 100%;
+            height: 55vh;
+            min-height: 360px;
+            background: #0a0f1c;
+            overflow: hidden;
+            touch-action: none;
+        }
+        @media (min-width: 1024px) {
+            .viewport-wrapper {
+                flex: 1 1 auto;
+                height: 100%;
+                min-height: 500px;
+            }
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            position: relative;
+        }
+        #canvas-container:active { cursor: grabbing; }
+        #canvas-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* Fallback Overlay if Three.js / WebGL fails */
+        #fallback-box {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.96);
+            padding: 24px;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            z-index: 20;
+            gap: 10px;
+        }
+        #fallback-box h2 { margin: 0; color: #fb923c; font-size: 16px; }
+        #fallback-box p { margin: 0; color: #cbd5e1; font-size: 13px; max-width: 380px; line-height: 1.6; }
+
+        /* Camera Presets Bar */
+        .cam-bar {
+            background: #0f172a;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+        .cam-bar-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #94a3b8;
+            margin-left: 4px;
+        }
+        .cam-btn {
+            background: rgba(255, 255, 255, 0.06);
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .cam-btn.active {
+            background: rgba(0, 212, 170, 0.2);
+            border-color: #00d4aa;
+            color: #00d4aa;
+        }
+        .hint-overlay {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(8, 11, 18, 0.78);
+            color: #cbd5e1;
+            font-size: 10.5px;
+            padding: 4px 12px;
+            border-radius: 99px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            pointer-events: none;
+            white-space: nowrap;
+            z-index: 10;
+        }
+
+        /* Side Info Panel (Organized Tabs) */
+        .info-panel {
+            width: 100%;
+            background: #0d1321;
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            display: flex;
+            flex-direction: column;
+        }
+        @media (min-width: 1024px) {
+            .info-panel {
+                width: 390px;
+                flex-shrink: 0;
+                height: 100%;
+                border-top: none;
+                border-right: 1px solid rgba(255, 255, 255, 0.12);
+            }
+        }
+        .tabs-nav {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            background: #080c16;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .tab-btn {
+            background: transparent;
+            color: #94a3b8;
+            border: none;
+            border-bottom: 3px solid transparent;
+            padding: 12px 4px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .tab-btn.active {
+            color: #00d4aa;
+            border-bottom-color: #00d4aa;
+            background: rgba(0, 212, 170, 0.08);
+        }
+        .tabs-content {
+            padding: 14px;
+            overflow-y: auto;
+            font-size: 12.5px;
+            line-height: 1.65;
+            flex: 1 1 auto;
+        }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+
+        .card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        .card h3 {
+            margin: 0 0 6px 0;
+            font-size: 13px;
+            color: #00d4aa;
+        }
+        .card p { margin: 0; color: #e2e8f0; }
+
+        .specs-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .spec-item {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 8px 10px;
+        }
+        .spec-label { font-size: 10.5px; color: #94a3b8; }
+        .spec-val { font-size: 12px; font-weight: 700; color: #ffffff; }
+
+        .step-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 8px;
+            padding: 7px 9px;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+        .step-num {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(0, 212, 170, 0.2);
+            color: #00d4aa;
+            font-weight: 800;
+            font-size: 11px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .svg-box {
+            background: #060911;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 12px;
+        }
+        .plan-zone { cursor: pointer; }
+        .plan-zone:hover { opacity: 0.8; }
+
+        .legend-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            font-size: 11px;
+            color: #cbd5e1;
+        }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .l-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+        .cta-btn {
+            width: 100%;
+            background: rgba(0, 212, 170, 0.18);
+            color: #00d4aa;
+            border: 1px solid #00d4aa;
+            border-radius: 10px;
+            padding: 10px;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-bottom: 12px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER BAR -->
+    <header class="app-header">
+        <div class="brand">
+            <span class="brand-badge">
+                <span class="dot-live"></span>
+                <span dir="ltr">EID HNU • Assignment 02 • Code 5133</span>
+            </span>
+            <h1><span dir="ltr">THE SILENT ALARM</span> — جولة 360°</h1>
+            <p>إعداد: آمال أحمد يسري • إشراف: د. إبراهيم الوالي • EID HNU • Code 5133</p>
+        </div>
+
+        <!-- 3 Interactive Modes -->
+        <div class="mode-bar">
+            <button type="button" data-mode="before" class="mode-btn">
+                <span class="m-dot" style="background:#94a3b8;"></span>قبل التصميم
+            </button>
+            <button type="button" data-mode="smoke" class="mode-btn">
+                <span class="m-dot" style="background:#fb923c;"></span>بداية الحريق الصامت
+            </button>
+            <button type="button" data-mode="after" class="mode-btn active-after">
+                <span class="m-dot" style="background:#00d4aa;"></span>الإنذار الصامت
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-layout">
+
+        <!-- 3D VIEWPORT COLUMN -->
+        <div style="display:flex; flex-direction:column; flex:1 1 auto; min-width:0;">
+            <div class="viewport-wrapper">
+                <div id="canvas-container"></div>
+                <div class="hint-overlay">اسحب للتدوير 360° • مرّر أو قرّص للتقريب • اضغط على المسقط للانتقال</div>
+
+                <!-- Clear fallback if offline or WebGL unavailable -->
+                <div id="fallback-box">
+                    <h2>تعذّر تشغيل العرض ثلاثي الأبعاد حالياً</h2>
+                    <p id="fallback-reason">يبدو أن ملف مكتبة Three.js لم يتم تحميله (تأكد من الاتصال بالإنترنت) أو أن المتصفح المدمج لا يدعم WebGL. افتح الملف في متصفح Chrome أو Edge على الهاتف أو الكمبيوتر لتشغيل الجولة 360°.</p>
+                </div>
+            </div>
+
+            <!-- Camera Preset Buttons -->
+            <div class="cam-bar">
+                <span class="cam-bar-label">الكاميرا:</span>
+                <button type="button" data-cam="overview" class="cam-btn active">نظرة عامة</button>
+                <button type="button" data-cam="volunteer" class="cam-btn">منظور المتطوع</button>
+                <button type="button" data-cam="ceiling" class="cam-btn">عرض السقف والأنظمة</button>
+                <button type="button" data-cam="exitA" class="cam-btn">مخرج الطوارئ</button>
+                <button type="button" data-cam="fullHall" class="cam-btn">منظور شامل</button>
+            </div>
+        </div>
+
+        <!-- ORGANIZED TABBED PANEL -->
+        <aside class="info-panel">
+            <nav class="tabs-nav">
+                <button type="button" data-tab="concept" class="tab-btn active">الفكرة</button>
+                <button type="button" data-tab="headset" class="tab-btn">النظارة</button>
+                <button type="button" data-tab="plan" class="tab-btn">المسقط</button>
+                <button type="button" data-tab="ceiling" class="tab-btn">السقف والأنظمة</button>
+            </nav>
+
+            <div class="tabs-content">
+                <!-- TAB 1: الفكرة -->
+                <div id="tab-concept" class="tab-pane active">
+                    <div class="card">
+                        <h3>أبعاد الفراغ والمشكلة التصميمية</h3>
+                        <p>قاعة سينما مقترحة بأبعاد <strong dir="ltr">10.00 × 14.00 × 4.80 m</strong> وتضم <strong>48 مقعداً</strong> ومخرجين جانبيين (<span dir="ltr">Exit A &amp; B</span>). في القاعة المظلمة تتركز الأنظار على الشاشة، لذا قد يتأخر الشخص الأصم أو ضعيف السمع في ملاحظة الحريق عند الاعتماد على الإنذار الصوتي وحده.</p>
+                    </div>
+                    <div class="card">
+                        <h3>لماذا الواقع الافتراضي (VR)؟</h3>
+                        <p>لا يمكن إشعال حريق حقيقي لاختبار القاعة، ولا توضّح الرسومات 2D هل سينتبه المشاهد للإشارة الضوئية أم لا. الواقع الافتراضي يضع المتطوع داخل القاعة بمقياس <strong dir="ltr">1:1</strong> ويتحكم بالدخان والإنذار ويقيس سرعة الاستجابة بأمان تام.</p>
+                    </div>
+                    <div class="card">
+                        <h3>منهجية العمل (5 Steps Workflow)</h3>
+                        <div class="step-row"><span class="step-num">1</span><span><strong>BUILD:</strong> بناء نموذج القاعة 3D بمقياس 1:1.</span></div>
+                        <div class="step-row"><span class="step-num">2</span><span><strong>TEST:</strong> تجربة الحريق الصامت مع كتم الصوت.</span></div>
+                        <div class="step-row"><span class="step-num">3</span><span><strong>MEASURE:</strong> قياس تتبع العين وزمن الاستجابة.</span></div>
+                        <div class="step-row"><span class="step-num">4</span><span><strong>REDESIGN:</strong> تطوير الإضاءات واللافتات والمسارات.</span></div>
+                        <div class="step-row"><span class="step-num">5</span><span><strong>RETEST:</strong> إعادة الاختبار والمقارنة بين قبل وبعد.</span></div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: النظارة -->
+                <div id="tab-headset" class="tab-pane">
+                    <div class="card">
+                        <h3 dir="ltr">HTC VIVE Focus Vision</h3>
+                        <p>تم اختيارها لتكامل تتبع العين المدمج (<span dir="ltr">120 Hz</span>) مع وضع العمل المستقل (<span dir="ltr">Standalone</span>) أو المتصل بالكمبيوتر (<span dir="ltr">PC VR</span>) والبطارية القابلة للتبديل السريع.</p>
+                    </div>
+                    <div class="svg-box">
+                        <svg viewBox="0 0 320 185" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+                            <text x="160" y="14" fill="#94a3b8" font-size="10" font-weight="bold" text-anchor="middle">FRONT VIEW — الواجهة الأمامية</text>
+                            <rect x="65" y="22" width="190" height="56" rx="20" fill="#1e293b" stroke="#00d4aa" stroke-width="2"/>
+                            <rect x="82" y="32" width="156" height="36" rx="12" fill="#0f172a"/>
+                            <rect x="48" y="40" width="17" height="20" rx="4" fill="#475569"/>
+                            <rect x="255" y="40" width="17" height="20" rx="4" fill="#475569"/>
+                            <circle cx="96" cy="42" r="5.5" fill="#020617" stroke="#38bdf8" stroke-width="1.5"/>
+                            <circle cx="224" cy="42" r="5.5" fill="#020617" stroke="#38bdf8" stroke-width="1.5"/>
+                            <circle cx="96" cy="60" r="5.5" fill="#020617" stroke="#38bdf8" stroke-width="1.5"/>
+                            <circle cx="224" cy="60" r="5.5" fill="#020617" stroke="#38bdf8" stroke-width="1.5"/>
+                            <circle cx="160" cy="39" r="4.5" fill="#ef4444"/>
+                            <text x="160" y="61" fill="#cbd5e1" font-size="8" text-anchor="middle">Inside-out Cameras + IR Sensor</text>
+
+                            <text x="160" y="102" fill="#94a3b8" font-size="10" font-weight="bold" text-anchor="middle">USER-SIDE VIEW — العدسات وتتبع العين</text>
+                            <path d="M68,112 Q160,103 252,112 L252,162 Q195,174 172,162 L160,147 L148,162 Q125,174 68,162 Z" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                            <circle cx="122" cy="138" r="20" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+                            <circle cx="122" cy="138" r="13" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="3,2"/>
+                            <circle cx="122" cy="138" r="6" fill="none" stroke="#38bdf8" stroke-width="1"/>
+                            <circle cx="198" cy="138" r="20" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+                            <circle cx="198" cy="138" r="13" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="3,2"/>
+                            <circle cx="198" cy="138" r="6" fill="none" stroke="#38bdf8" stroke-width="1"/>
+                            <circle cx="101" cy="128" r="2" fill="#f87171"/><circle cx="143" cy="128" r="2" fill="#f87171"/>
+                            <circle cx="101" cy="148" r="2" fill="#f87171"/><circle cx="143" cy="148" r="2" fill="#f87171"/>
+                            <circle cx="177" cy="128" r="2" fill="#f87171"/><circle cx="219" cy="128" r="2" fill="#f87171"/>
+                            <circle cx="177" cy="148" r="2" fill="#f87171"/><circle cx="219" cy="148" r="2" fill="#f87171"/>
+                            <text x="160" y="180" fill="#00d4aa" font-size="8.5" font-weight="bold" text-anchor="middle">Fresnel 2448×2448/eye • 120 Hz Eye Tracking • Auto IPD</text>
+                        </svg>
+                    </div>
+                    <div class="specs-grid">
+                        <div class="spec-item"><div class="spec-label">تتبع العين</div><div class="spec-val" dir="ltr">120 Hz (5-point)</div></div>
+                        <div class="spec-item"><div class="spec-label">الدقة لكل عين</div><div class="spec-val" dir="ltr">2448 × 2448 LCD</div></div>
+                        <div class="spec-item"><div class="spec-label">مجال الرؤية</div><div class="spec-val">حتى 120°</div></div>
+                        <div class="spec-item"><div class="spec-label">التحديث والحركة</div><div class="spec-val" dir="ltr">90 Hz • 6DoF</div></div>
+                        <div class="spec-item"><div class="spec-label">ضبط العدسات</div><div class="spec-val">Auto IPD تلقائي</div></div>
+                        <div class="spec-item"><div class="spec-label">البطارية</div><div class="spec-val">ساعتان (Hot-swap)</div></div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: المسقط -->
+                <div id="tab-plan" class="tab-pane">
+                    <p style="margin:0 0 8px 0; color:#cbd5e1; font-size:12px;">انقر على أي منطقة في المسقط الأفقي (<strong dir="ltr">10.00 × 14.00 m</strong>) للانتقال بالكاميرا ثلاثية الأبعاد إليها:</p>
+                    <div class="svg-box">
+                        <svg id="floorplan-svg" viewBox="0 0 260 350" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+                            <text x="130" y="15" fill="#cbd5e1" font-size="11" font-weight="bold" text-anchor="middle">10.00 m</text>
+                            <text x="12" y="180" fill="#cbd5e1" font-size="11" font-weight="bold" text-anchor="middle" transform="rotate(-90 12 180)">14.00 m</text>
+                            <rect x="30" y="24" width="200" height="300" fill="#1e1b24" stroke="#94a3b8" stroke-width="3"/>
+
+                            <g class="plan-zone" data-cam="fullHall">
+                                <rect x="65" y="32" width="130" height="12" fill="#dc2626" rx="2"/>
+                                <text x="130" y="57" fill="#fca5a5" font-size="9" font-weight="bold" text-anchor="middle">SCREEN + visual alert</text>
+                            </g>
+                            <g class="plan-zone" data-cam="exitA">
+                                <rect x="24" y="70" width="12" height="34" fill="#00d4aa" rx="2"/>
+                                <text x="42" y="90" fill="#00d4aa" font-size="8.5" font-weight="bold">EXIT A</text>
+                            </g>
+                            <g class="plan-zone" data-cam="overview">
+                                <rect x="224" y="70" width="12" height="34" fill="#00d4aa" rx="2"/>
+                                <text x="190" y="90" fill="#00d4aa" font-size="8.5" font-weight="bold">EXIT B</text>
+                            </g>
+                            <polyline points="122,262 122,87 36,87" fill="none" stroke="#00f0c8" stroke-width="3" stroke-dasharray="6,4"/>
+                            <polyline points="138,262 138,87 224,87" fill="none" stroke="#00f0c8" stroke-width="3" stroke-dasharray="6,4"/>
+                            <g id="svg-seats"></g>
+                            <g class="plan-zone" data-cam="volunteer">
+                                <circle cx="104" cy="225" r="9" fill="rgba(59,130,246,0.28)" stroke="#3b82f6" stroke-width="2.5"/>
+                                <circle cx="104" cy="225" r="3" fill="#00f0c8"/>
+                            </g>
+                            <circle cx="30" cy="142" r="5" fill="#facc15"/><circle cx="30" cy="192" r="5" fill="#facc15"/><circle cx="30" cy="242" r="5" fill="#facc15"/>
+                            <circle cx="230" cy="142" r="5" fill="#facc15"/><circle cx="230" cy="192" r="5" fill="#facc15"/><circle cx="230" cy="242" r="5" fill="#facc15"/>
+                            <g class="plan-zone" data-cam="fullHall">
+                                <circle cx="52" cy="284" r="14" fill="rgba(249,115,22,0.85)"/>
+                                <text x="52" y="310" fill="#fb923c" font-size="8" font-weight="bold" text-anchor="middle">Smoke</text>
+                            </g>
+                            <g class="plan-zone" data-cam="overview">
+                                <text x="145" y="302" fill="#94a3b8" font-size="8.5" text-anchor="middle">Rear area: operator desk</text>
+                            </g>
+                        </svg>
+                    </div>
+                    <div class="card">
+                        <div class="legend-grid">
+                            <div class="legend-item"><span class="l-dot" style="background:#3b82f6;"></span>المتطوع (VR)</div>
+                            <div class="legend-item"><span class="l-dot" style="background:#facc15;"></span>منارة ومضية (6)</div>
+                            <div class="legend-item"><span class="l-dot" style="background:#00f0c8;"></span>مسار أرضي ومخرج</div>
+                            <div class="legend-item"><span class="l-dot" style="background:#f97316;"></span>مصدر الدخان</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: السقف والأنظمة -->
+                <div id="tab-ceiling" class="tab-pane">
+                    <button type="button" data-cam="ceiling" class="cta-btn">توجيه الكاميرا الآن نحو السقف والأنظمة</button>
+                    <div class="card"><h3>ألواح السقف الصوتية (Coffered Panels)</h3><p>شبكة سقفية بارتفاع <span dir="ltr">4.80 m</span> مع كمرات ساقطة لامتصاص الصوت وتوزيع التجهيزات.</p></div>
+                    <div class="card"><h3>إضاءة LED المخفية (Cove Lighting)</h3><p>تتغيّر تلقائياً حسب الوضع: دافئة خافتة / برتقالية للدخان / وميض أبيض وأحمر للإنذار.</p></div>
+                    <div class="card"><h3>السبوت لايت الغاطسة وفتحات التكييف</h3><p>وحدات <span dir="ltr">Recessed Downlights</span> موزعة بتماثل مع 3 مخارج تكييف (<span dir="ltr">HVAC Diffusers</span>) بمنتصف السقف.</p></div>
+                    <div class="card"><h3>رشاشات الحريق وكواشف الدخان</h3><p>فوهات <span dir="ltr">Fire Sprinklers</span> معدنية وحساسات <span dir="ltr">Smoke Detectors</span> بمؤشر LED يتحول للأحمر الومّاض.</p></div>
+                    <div class="card"><h3>المنارات الومضية السقفية (Strobes)</h3><p>4 وحدات ومضية سقفية بيضاء متزامنة لتعزيز التنبيه البصري لضعاف السمع.</p></div>
+                </div>
+            </div>
+        </aside>
+
+    </div>
+
+    <script>
+        (function () {
+            // -----------------------------------------------------------------
+            // 1. UI TABS & SVG 48 SEATS (Works even if WebGL is unavailable)
+            // -----------------------------------------------------------------
+            const svgSeats = document.getElementById('svg-seats');
+            const svgNS = 'http://www.w3.org/2000/svg';
+            for (let r = 0; r < 6; r++) {
+                const y = 114 + r * 26;
+                [46, 63, 80, 97, 150, 167, 184, 201].forEach(x => {
+                    const rect = document.createElementNS(svgNS, 'rect');
+                    rect.setAttribute('x', x);
+                    rect.setAttribute('y', y);
+                    rect.setAttribute('width', 13);
+                    rect.setAttribute('height', 15);
+                    rect.setAttribute('rx', 2);
+                    rect.setAttribute('fill', '#991b1b');
+                    rect.setAttribute('stroke', '#450a0a');
+                    rect.setAttribute('stroke-width', '0.8');
+                    svgSeats.appendChild(rect);
+                });
+            }
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const t = btn.dataset.tab;
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+                    document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t));
+                });
+            });
+
+            function showFallback(msg) {
+                const box = document.getElementById('fallback-box');
+                const reason = document.getElementById('fallback-reason');
+                if (msg) reason.textContent = msg;
+                box.style.display = 'flex';
+            }
+
+            // -----------------------------------------------------------------
+            // 2. SAFE THREE.JS INITIALIZATION (With Zero-Dependency Controls)
+            // -----------------------------------------------------------------
+            function init3D() {
+                if (typeof THREE === 'undefined') {
+                    showFallback('لم يتم تحميل مكتبة Three.js (تحقق من الاتصال بالإنترنت أو افتح الملف في متصفح Chrome/Edge).');
+                    return;
+                }
+
+                const container = document.getElementById('canvas-container');
+                const width = container.clientWidth || window.innerWidth;
+                const height = container.clientHeight || 380;
+
+                const scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x090c14);
+                scene.fog = new THREE.FogExp2(0x090c14, 0.018);
+
+                const camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 100);
+                const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                renderer.setSize(width, height);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                container.appendChild(renderer.domElement);
+
+                // --- BUILT-IN VANILLA JS 360° ORBIT CONTROLLER (Mouse + Touch + Pinch) ---
+                const target = new THREE.Vector3(0, 1.55, -3.5);
+                let spherical = { radius: 9.8, theta: 0.0, phi: 1.44 };
+                let desiredTarget = target.clone();
+                let desiredSpherical = { ...spherical };
+                let isDragging = false;
+                let lastX = 0, lastY = 0;
+                let lastPinchDist = 0;
+
+                function updateCameraFromSpherical() {
+                    const sinPhi = Math.sin(spherical.phi);
+                    camera.position.set(
+                        target.x + spherical.radius * sinPhi * Math.sin(spherical.theta),
+                        target.y + spherical.radius * Math.cos(spherical.phi),
+                        target.z + spherical.radius * sinPhi * Math.cos(spherical.theta)
+                    );
+                    camera.lookAt(target);
+                }
+                updateCameraFromSpherical();
+
+                // Mouse events
+                renderer.domElement.addEventListener('mousedown', e => {
+                    isDragging = true; lastX = e.clientX; lastY = e.clientY;
+                });
+                window.addEventListener('mousemove', e => {
+                    if (!isDragging) return;
+                    const dx = e.clientX - lastX;
+                    const dy = e.clientY - lastY;
+                    lastX = e.clientX; lastY = e.clientY;
+                    desiredSpherical.theta -= dx * 0.007;
+                    desiredSpherical.phi = Math.max(0.12, Math.min(Math.PI - 0.12, desiredSpherical.phi - dy * 0.007));
+                });
+                window.addEventListener('mouseup', () => { isDragging = false; });
+                renderer.domElement.addEventListener('wheel', e => {
+                    e.preventDefault();
+                    desiredSpherical.radius = Math.max(1.2, Math.min(15, desiredSpherical.radius + e.deltaY * 0.008));
+                }, { passive: false });
+
+                // Touch events (Single-finger drag + Two-finger pinch zoom)
+                renderer.domElement.addEventListener('touchstart', e => {
+                    if (e.touches.length === 1) {
+                        isDragging = true;
+                        lastX = e.touches[0].clientX;
+                        lastY = e.touches[0].clientY;
+                    } else if (e.touches.length === 2) {
+                        isDragging = false;
+                        const dx = e.touches[0].clientX - e.touches[1].clientX;
+                        const dy = e.touches[0].clientY - e.touches[1].clientY;
+                        lastPinchDist = Math.hypot(dx, dy);
+                    }
+                }, { passive: true });
+                renderer.domElement.addEventListener('touchmove', e => {
+                    if (e.touches.length === 1 && isDragging) {
+                        const dx = e.touches[0].clientX - lastX;
+                        const dy = e.touches[0].clientY - lastY;
+                        lastX = e.touches[0].clientX;
+                        lastY = e.touches[0].clientY;
+                        desiredSpherical.theta -= dx * 0.009;
+                        desiredSpherical.phi = Math.max(0.12, Math.min(Math.PI - 0.12, desiredSpherical.phi - dy * 0.009));
+                    } else if (e.touches.length === 2) {
+                        const dx = e.touches[0].clientX - e.touches[1].clientX;
+                        const dy = e.touches[0].clientY - e.touches[1].clientY;
+                        const dist = Math.hypot(dx, dy);
+                        const delta = lastPinchDist - dist;
+                        lastPinchDist = dist;
+                        desiredSpherical.radius = Math.max(1.2, Math.min(15, desiredSpherical.radius + delta * 0.025));
+                    }
+                }, { passive: true });
+                window.addEventListener('touchend', () => { isDragging = false; });
+
+                // --- PROCEDURAL TEXTURES ---
+                function makeMovieTex() {
+                    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+                    const ctx = c.getContext('2d');
+                    const g = ctx.createLinearGradient(0, 0, 0, 256);
+                    g.addColorStop(0, '#1e3a5f'); g.addColorStop(0.55, '#d97706'); g.addColorStop(1, '#312e81');
+                    ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+                    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(320, 145, 28, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.moveTo(0, 256); ctx.lineTo(110, 130); ctx.lineTo(240, 205); ctx.lineTo(380, 145); ctx.lineTo(512, 190); ctx.lineTo(512, 256); ctx.closePath(); ctx.fill();
+                    return new THREE.CanvasTexture(c);
+                }
+                function makeFireTex() {
+                    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+                    const ctx = c.getContext('2d');
+                    ctx.fillStyle = '#dc2626'; ctx.fillRect(0, 0, 512, 256);
+                    ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.strokeRect(12, 12, 488, 232);
+                    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.font = 'bold 88px Arial, sans-serif'; ctx.fillText('FIRE', 256, 95);
+                    ctx.font = 'bold 54px Arial, sans-serif'; ctx.fillText('← EXIT →', 256, 178);
+                    return new THREE.CanvasTexture(c);
+                }
+                function makeExitTex() {
+                    const c = document.createElement('canvas'); c.width = 128; c.height = 48;
+                    const ctx = c.getContext('2d');
+                    ctx.fillStyle = '#059669'; ctx.fillRect(0, 0, 128, 48);
+                    ctx.strokeStyle = '#a7f3d0'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 124, 44);
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 28px Arial, sans-serif';
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('EXIT', 64, 25);
+                    return new THREE.CanvasTexture(c);
+                }
+                function makeFloorPathTex() {
+                    const c = document.createElement('canvas'); c.width = 32; c.height = 128;
+                    const ctx = c.getContext('2d');
+                    ctx.clearRect(0, 0, 32, 128);
+                    ctx.fillStyle = '#00f0c8'; ctx.fillRect(5, 10, 22, 52);
+                    ctx.fillStyle = '#ffffff'; ctx.fillRect(10, 20, 12, 32);
+                    const t = new THREE.CanvasTexture(c);
+                    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+                    t.repeat.set(1, 10);
+                    return t;
+                }
+
+                const movieTex = makeMovieTex();
+                const fireTex = makeFireTex();
+                const exitTex = makeExitTex();
+                const floorPathTex = makeFloorPathTex();
+
+                // --- CINEMA HALL SHELL (10 x 14 x 4.8 m) ---
+                const W = 10, L = 14, H = 4.8;
+                const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b242c, roughness: 0.85, side: THREE.DoubleSide });
+                const frontMat = new THREE.MeshStandardMaterial({ color: 0x16121b, roughness: 0.9, side: THREE.DoubleSide });
+                const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a34, roughness: 0.65 });
+                const carpetMat = new THREE.MeshStandardMaterial({ color: 0x26171d, roughness: 0.95 });
+
+                const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, L), carpetMat);
+                floor.rotation.x = -Math.PI / 2; scene.add(floor);
+
+                const fWall = new THREE.Mesh(new THREE.PlaneGeometry(W, H), frontMat);
+                fWall.position.set(0, H / 2, -L / 2); scene.add(fWall);
+                const bWall = new THREE.Mesh(new THREE.PlaneGeometry(W, H), wallMat);
+                bWall.position.set(0, H / 2, L / 2); bWall.rotation.y = Math.PI; scene.add(bWall);
+                const lWall = new THREE.Mesh(new THREE.PlaneGeometry(L, H), wallMat);
+                lWall.position.set(-W / 2, H / 2, 0); lWall.rotation.y = Math.PI / 2; scene.add(lWall);
+                const rWall = new THREE.Mesh(new THREE.PlaneGeometry(L, H), wallMat);
+                rWall.position.set(W / 2, H / 2, 0); rWall.rotation.y = -Math.PI / 2; scene.add(rWall);
+
+                [-2.6, -1.2, 0.2, 1.6, 3.0, 4.4, 5.8].forEach(z => {
+                    [-1, 1].forEach(s => {
+                        const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.2, 0.65), woodMat);
+                        p.position.set(s * (W / 2 - 0.05), 1.85, z); scene.add(p);
+                    });
+                });
+
+                const stage = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, 0.35, 1.8), new THREE.MeshStandardMaterial({ color: 0x1c1419 }));
+                stage.position.set(0, 0.175, -6.1); scene.add(stage);
+
+                const screenMat = new THREE.MeshBasicMaterial({ map: fireTex });
+                const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.3, 2.85), screenMat);
+                screenMesh.position.set(0, 2.35, -6.84); scene.add(screenMesh);
+
+                // --- FULL COFFERED CEILING & MEP ---
+                const ceilingBase = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ color: 0x141720, side: THREE.DoubleSide }));
+                ceilingBase.rotation.x = Math.PI / 2; ceilingBase.position.y = H; scene.add(ceilingBase);
+
+                const beamMat = new THREE.MeshStandardMaterial({ color: 0x0d1017 });
+                const cofferMat = new THREE.MeshStandardMaterial({ color: 0x222634 });
+                [-1.75, 1.75].forEach(x => {
+                    const b = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, L - 0.1), beamMat);
+                    b.position.set(x, H - 0.12, 0); scene.add(b);
+                });
+                [-5, -2.5, 0, 2.5, 5].forEach(z => {
+                    const cb = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.22, 0.26), beamMat);
+                    cb.position.set(0, H - 0.11, z - 1.25); scene.add(cb);
+                    [-3.25, 0, 3.25].forEach(x => {
+                        const s = new THREE.Mesh(new THREE.BoxGeometry(x === 0 ? 3.15 : 2.65, 0.12, 2.15), cofferMat);
+                        s.position.set(x, H - 0.14, z); scene.add(s);
+                    });
+                });
+
+                const coveLedMat = new THREE.MeshBasicMaterial({ color: 0x00f0c8 });
+                [-4.85, 4.85].forEach(x => {
+                    const st = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, L - 0.5), coveLedMat);
+                    st.position.set(x, H - 0.24, 0); scene.add(st);
+                });
+                [-6.78, 6.78].forEach(z => {
+                    const st = new THREE.Mesh(new THREE.BoxGeometry(W - 0.3, 0.04, 0.08), coveLedMat);
+                    st.position.set(0, H - 0.24, z); scene.add(st);
+                });
+
+                const dlBulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4b5 });
+                [-4.2, -1.6, 1.0, 3.6].forEach(z => {
+                    [-3.25, -0.85, 0.85, 3.25].forEach(x => {
+                        const b = new THREE.Mesh(new THREE.CircleGeometry(0.08, 12), dlBulbMat);
+                        b.rotation.x = Math.PI / 2; b.position.set(x, H - 0.23, z); scene.add(b);
+                    });
+                });
+
+                // HVAC Diffusers
+                [-3.75, 0, 3.75].forEach(z => {
+                    const f = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.05, 0.75), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+                    f.position.set(0, H - 0.22, z); scene.add(f);
+                    const g = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.06, 0.58), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+                    g.position.set(0, H - 0.22, z); scene.add(g);
+                });
+
+                // Fire Sprinklers & Smoke Detectors
+                const nozMat = new THREE.MeshStandardMaterial({ color: 0xdc2626 });
+                [-4.2, -1.2, 1.8, 4.8].forEach(z => {
+                    [-3.25, 0, 3.25].forEach(x => {
+                        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 12), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+                        p.position.set(x, H - 0.22, z); scene.add(p);
+                        const n = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.12, 8), nozMat);
+                        n.position.set(x, H - 0.28, z); scene.add(n);
+                    });
+                });
+                const detLedMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+                [-2.5, 2.5].forEach(z => {
+                    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.09, 14), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 }));
+                    b.position.set(0, H - 0.25, z); scene.add(b);
+                    const led = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), detLedMat);
+                    led.position.set(0.08, H - 0.30, z + 0.06); scene.add(led);
+                });
+
+                // Ceiling Strobe Beacons
+                const ceilStrobes = [], ceilLights = [];
+                [-2.5, 2.5].forEach(z => {
+                    [-3.25, 3.25].forEach(x => {
+                        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.07, 12), nozMat);
+                        base.position.set(x, H - 0.24, z); scene.add(base);
+                        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+                        dome.position.set(x, H - 0.29, z); scene.add(dome); ceilStrobes.push(dome);
+                        const pt = new THREE.PointLight(0xffffff, 0, 8);
+                        pt.position.set(x, H - 0.55, z); scene.add(pt); ceilLights.push(pt);
+                    });
+                });
+
+                // --- SIDE EXITS (EXIT A & B) + LED FRAMES + WALL STROBES ---
+                const exitFrames = [], exitLights = [];
+                const exitFrameMat = new THREE.MeshBasicMaterial({ color: 0x00f0c8 });
+                function addExit(side, zPos) {
+                    const g = new THREE.Group();
+                    g.position.set(side * (W / 2 - 0.04), 0, zPos);
+                    g.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+                    const door = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.2, 0.08), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+                    door.position.y = 1.1; g.add(door);
+                    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.24, 0.08), new THREE.MeshBasicMaterial({ map: exitTex }));
+                    sign.position.set(0, 2.48, 0.04); g.add(sign);
+                    const fg = new THREE.Group();
+                    const lf = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.28, 0.06), exitFrameMat); lf.position.set(-0.62, 1.14, 0.04);
+                    const rf = lf.clone(); rf.position.x = 0.62;
+                    const tf = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.08, 0.06), exitFrameMat); tf.position.set(0, 2.26, 0.04);
+                    fg.add(lf, rf, tf); g.add(fg); exitFrames.push(fg);
+                    const glow = new THREE.PointLight(0x00f0c8, 1.4, 6); glow.position.set(0, 1.35, 0.7); g.add(glow); exitLights.push(glow);
+                    scene.add(g);
+                }
+                addExit(-1, -4.5); addExit(1, -4.5);
+
+                const wallStrobes = [], wallLights = [];
+                [-1.7, 0.9, 3.5].forEach(z => {
+                    [-1, 1].forEach(s => {
+                        const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.28), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+                        b.position.set(s * (W / 2 - 0.14), 2.45, z); scene.add(b); wallStrobes.push(b);
+                        const pt = new THREE.PointLight(0xffffff, 0, 7.5); pt.position.set(s * (W / 2 - 0.6), 2.45, z); scene.add(pt); wallLights.push(pt);
+                    });
+                });
+
+                // --- 48 SEATS + AUDIENCE + VR VOLUNTEER ---
+                const velvetMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.78 });
+                const plasticMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+                const seatXs = [-3.65, -2.85, -2.05, -1.25, 1.25, 2.05, 2.85, 3.65];
+                const shirtColors = [0x1e3a5f, 0x3b0764, 0x064e3b, 0x451a03, 0x334155, 0x4c1d95];
+                const occupied = new Set(['0-0','0-2','0-5','0-7','1-1','1-3','1-4','1-6','2-0','2-2','2-3','2-5','2-7','3-1','3-2','3-4','3-6','4-0','4-2','4-3','4-5','4-7','5-1','5-6']);
+
+                function addPerson(isVol, idx) {
+                    const pg = new THREE.Group();
+                    const sc = isVol ? 0x0f766e : shirtColors[idx % shirtColors.length];
+                    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.44, 0.22), new THREE.MeshStandardMaterial({ color: sc }));
+                    torso.position.set(0, 0.72, 0.02); pg.add(torso);
+                    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), new THREE.MeshStandardMaterial({ color: 0xc68642 }));
+                    head.position.set(0, 1.09, 0); pg.add(head);
+                    if (isVol) {
+                        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.095, 0.11), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+                        visor.position.set(0, 1.09, -0.095); pg.add(visor);
+                        const cyan = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.018, 0.02), new THREE.MeshBasicMaterial({ color: 0x00f0c8 }));
+                        cyan.position.set(0, 1.09, -0.152); pg.add(cyan);
+                    }
+                    return pg;
+                }
+
+                for (let r = 0; r < 6; r++) {
+                    const z = -2.8 + r * 1.45, rise = r * 0.15;
+                    if (r > 0) {
+                        const stL = new THREE.Mesh(new THREE.BoxGeometry(3.8, rise, 1.32), carpetMat);
+                        stL.position.set(-2.45, rise / 2, z); scene.add(stL);
+                        const stR = stL.clone(); stR.position.x = 2.45; scene.add(stR);
+                    }
+                    seatXs.forEach((x, si) => {
+                        const sg = new THREE.Group(); sg.position.set(x, rise, z);
+                        const c = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.52), velvetMat); c.position.y = 0.44; sg.add(c);
+                        const b = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.70, 0.12), velvetMat); b.position.set(0, 0.79, 0.22); sg.add(b);
+                        const aL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.48), plasticMat); aL.position.set(-0.3, 0.58, 0.04);
+                        const aR = aL.clone(); aR.position.x = 0.3; sg.add(aL, aR);
+                        const isVol = (r === 4 && si === 3);
+                        if (isVol || occupied.has(r + '-' + si)) sg.add(addPerson(isVol, r * 8 + si));
+                        scene.add(sg);
+                    });
+                }
+
+                // --- FLOOR PATH LED STRIPS ---
+                const floorPathMat = new THREE.MeshBasicMaterial({ map: floorPathTex, transparent: true, opacity: 0.95, depthWrite: false });
+                const floorPaths = [];
+                [-0.42, 0.42].forEach(x => {
+                    const s = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 9.5), floorPathMat);
+                    s.rotation.x = -Math.PI / 2; s.position.set(x, 0.025, 0.25); scene.add(s); floorPaths.push(s);
+                });
+                [-1, 1].forEach(side => {
+                    const br = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.14), floorPathMat);
+                    br.rotation.x = -Math.PI / 2; br.position.set(side * 2.52, 0.025, -4.5); scene.add(br); floorPaths.push(br);
+                });
+
+                // --- SMOKE ---
+                const smokeGroup = new THREE.Group();
+                const smokeParts = [];
+                const smokeGeo = new THREE.SphereGeometry(0.42, 8, 8);
+                for (let i = 0; i < 40; i++) {
+                    const m = new THREE.MeshBasicMaterial({ color: i % 4 === 0 ? 0xf97316 : 0x64748b, transparent: true, opacity: 0.34, depthWrite: false });
+                    const p = new THREE.Mesh(smokeGeo, m);
+                    p.userData = { y: Math.random() * 4.2, spd: 0.35 + Math.random() * 0.45, sc: 0.65 + Math.random() * 1.1 };
+                    p.position.set(-4.1 + (Math.random() - 0.5) * 1.5, p.userData.y, 5.4 + (Math.random() - 0.5) * 1.5);
+                    smokeGroup.add(p); smokeParts.push(p);
+                }
+                scene.add(smokeGroup);
+
+                // --- LIGHTING ---
+                const ambient = new THREE.AmbientLight(0xffffff, 0.58); scene.add(ambient);
+                const screenLight = new THREE.PointLight(0xff3b30, 1.5, 14); screenLight.position.set(0, 2.5, -5); scene.add(screenLight);
+
+                // --- CAMERA PRESETS ---
+                const presets = {
+                    overview:  { t: [0, 1.55, -3.5], r: 9.8, th: 0.0,  ph: 1.44 },
+                    volunteer: { t: [-1.25, 1.72, -3.5], r: 6.4, th: 0.0, ph: 1.52 },
+                    ceiling:   { t: [0, 4.4, -0.5],  r: 4.5, th: 0.0,  ph: 2.35 },
+                    exitA:     { t: [-4.9, 1.4, -4.5], r: 4.2, th: 1.25, ph: 1.48 },
+                    fullHall:  { t: [0, 1.6, 3.5],   r: 8.8, th: 3.14, ph: 1.42 }
+                };
+                function goToCam(name) {
+                    const p = presets[name]; if (!p) return;
+                    desiredTarget.set(p.t[0], p.t[1], p.t[2]);
+                    desiredSpherical = { radius: p.r, theta: p.th, phi: p.ph };
+                    document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === name));
+                }
+                document.querySelectorAll('[data-cam]').forEach(el => el.addEventListener('click', () => goToCam(el.dataset.cam)));
+
+                // --- MODES ---
+                let mode = 'after';
+                function setMode(m) {
+                    mode = m;
+                    document.querySelectorAll('.mode-btn').forEach(b => {
+                        b.classList.remove('active-before', 'active-smoke', 'active-after');
+                        if (b.dataset.mode === m) b.classList.add('active-' + m);
+                    });
+                    if (m === 'before') {
+                        screenMat.map = movieTex; screenMat.needsUpdate = true;
+                        screenLight.color.setHex(0xf59e0b); screenLight.intensity = 0.75;
+                        ambient.intensity = 0.48; coveLedMat.color.setHex(0xffe4b5); dlBulbMat.color.setHex(0xffe4b5);
+                        detLedMat.color.setHex(0x22c55e);
+                        exitFrames.forEach(f => f.visible = false); exitLights.forEach(l => l.intensity = 0.15);
+                        floorPaths.forEach(p => p.visible = false); wallStrobes.forEach(b => b.visible = false);
+                        wallLights.forEach(l => l.intensity = 0); ceilLights.forEach(l => l.intensity = 0);
+                        ceilStrobes.forEach(s => s.material.color.setHex(0x475569));
+                        smokeGroup.visible = false;
+                    } else if (m === 'smoke') {
+                        screenMat.map = movieTex; screenMat.needsUpdate = true;
+                        screenLight.color.setHex(0xf59e0b); screenLight.intensity = 0.65;
+                        ambient.intensity = 0.40; coveLedMat.color.setHex(0xf97316); dlBulbMat.color.setHex(0xfdba74);
+                        detLedMat.color.setHex(0xff3b30);
+                        exitFrames.forEach(f => f.visible = false); exitLights.forEach(l => l.intensity = 0.15);
+                        floorPaths.forEach(p => p.visible = false); wallStrobes.forEach(b => b.visible = false);
+                        wallLights.forEach(l => l.intensity = 0); ceilLights.forEach(l => l.intensity = 0);
+                        ceilStrobes.forEach(s => s.material.color.setHex(0x475569));
+                        smokeGroup.visible = true;
+                    } else {
+                        screenMat.map = fireTex; screenMat.needsUpdate = true;
+                        screenLight.color.setHex(0xff3b30); screenLight.intensity = 1.65;
+                        ambient.intensity = 0.56; dlBulbMat.color.setHex(0xffffff);
+                        detLedMat.color.setHex(0xff3b30);
+                        exitFrames.forEach(f => f.visible = true); exitLights.forEach(l => l.intensity = 1.7);
+                        floorPaths.forEach(p => p.visible = true); wallStrobes.forEach(b => b.visible = true);
+                        smokeGroup.visible = true;
+                    }
+                }
+                document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+                setMode('after');
+
+                // --- RESIZE HANDLER ---
+                function onResize() {
+                    const nw = container.clientWidth || window.innerWidth;
+                    const nh = container.clientHeight || 380;
+                    camera.aspect = nw / nh;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(nw, nh);
+                }
+                window.addEventListener('resize', onResize);
+
+                // --- ANIMATION LOOP ---
+                const clock = new THREE.Clock();
+                function animate() {
+                    requestAnimationFrame(animate);
+                    const dt = Math.min(clock.getDelta(), 0.1);
+                    const t = clock.getElapsedTime();
+
+                    // Smooth camera damping
+                    target.lerp(desiredTarget, 0.08);
+                    spherical.radius += (desiredSpherical.radius - spherical.radius) * 0.1;
+                    spherical.theta += (desiredSpherical.theta - spherical.theta) * 0.1;
+                    spherical.phi += (desiredSpherical.phi - spherical.phi) * 0.1;
+                    updateCameraFromSpherical();
+
+                    if (mode === 'after') {
+                        const fl = Math.sin(t * Math.PI * 3.0) > 0.25 ? 1 : 0;
+                        wallStrobes.forEach(m => m.material.color.setHex(fl ? 0xffffff : 0x334155));
+                        wallLights.forEach(l => l.intensity = fl ? 1.8 : 0);
+                        ceilStrobes.forEach(m => m.material.color.setHex(fl ? 0xffffff : 0x7f1d1d));
+                        ceilLights.forEach(l => l.intensity = fl ? 1.6 : 0);
+                        coveLedMat.color.setHex(fl ? 0xffffff : 0xff3b30);
+                        detLedMat.color.setHex(fl ? 0xff3b30 : 0x450a0a);
+                        floorPathTex.offset.y -= dt * 1.5;
+                    }
+                    if (mode === 'smoke' || mode === 'after') {
+                        smokeParts.forEach(p => {
+                            p.position.y += p.userData.spd * dt;
+                            if (p.position.y > 4.3) p.position.y = 0.2;
+                            const rr = p.position.y / 4.3;
+                            const ss = p.userData.sc * (0.65 + rr * 1.4);
+                            p.scale.set(ss, ss, ss);
+                            p.material.opacity = (1 - rr) * 0.45;
+                        });
+                    }
+                    renderer.render(scene, camera);
+                }
+                animate();
+            }
+
+            // Start safely after page load
+            window.addEventListener('load', () => {
+                try {
+                    init3D();
+                } catch (err) {
+                    showFallback('حدث خطأ أثناء تشغيل العرض ثلاثي الأبعاد: ' + (err && err.message ? err.message : 'WebGL error'));
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
